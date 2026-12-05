@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AVAILABILITIES, BOARD_ICON_IDS, CURRENCIES, THEME_MODES } from './constants'
+import { AVAILABILITIES, BOARD_ICON_IDS, CURRENCIES, PROJECT_ICON_IDS, THEME_MODES } from './constants'
 
 /** Prix saisi en euros (« 129,90 », 129.9, "") → centimes, ou null. */
 const optionalCents = z.preprocess(
@@ -32,9 +32,15 @@ export const profileSchema = z.object({
   theme: z.enum(THEME_MODES).optional(),
 })
 
+export const projectSchema = z.object({
+  name: z.string().trim().min(1, 'Nom requis').max(40),
+  icon: z.enum(PROJECT_ICON_IDS).default('maison'),
+})
+
 export const boardSchema = z.object({
   name: z.string().trim().min(1, 'Nom requis').max(40),
   icon: z.enum(BOARD_ICON_IDS).default('autre'),
+  projectId: z.number({ error: 'Choisis un projet' }).int().positive(),
 })
 
 export const urlSchema = z.string().trim().url('Lien invalide').max(2000).refine(v => /^https?:\/\//i.test(v), 'Lien invalide')

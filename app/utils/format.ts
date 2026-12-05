@@ -6,6 +6,12 @@ const BOARD_ICON_SET = new Set<string>(BOARD_ICON_IDS)
 export const boardIcon = (icon: string | null | undefined) =>
   `room-${icon && BOARD_ICON_SET.has(icon) ? icon : 'autre'}`
 
+const PROJECT_ICON_SET = new Set<string>(PROJECT_ICON_IDS)
+
+/** Fichier SVG (assets/icons) de l'icône d'un projet. */
+export const projectIcon = (icon: string | null | undefined) =>
+  `project-${icon && PROJECT_ICON_SET.has(icon) ? icon : 'maison'}`
+
 export const imageUrl = (image: string | null | undefined, variant: 'full' | 'thumb' = 'full') =>
   image ? `/images/${image}${variant === 'thumb' ? '-thumb' : ''}.webp` : null
 

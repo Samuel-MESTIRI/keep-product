@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import type { BoardIcon } from '#shared/utils/constants'
+import type { ProjectDraft } from '~/components/ProjectEditor.vue'
 
-useHead({ title: 'Mes listes · KeepProduct' })
+useHead({ title: 'Mes projets · KeepProduct' })
 
-const [{ data: boards, status }, { data: products }] = await Promise.all([useBoards(), useProducts()])
+const [{ data: projects, status }, { data: products }] = await Promise.all([useProjects(), useProducts()])
 
-const editor = ref<{ id: number | null, name: string, icon: BoardIcon } | null>(null)
+const editor = ref<ProjectDraft | null>(null)
 const unsorted = computed(() => products.value.filter(p => !p.boardIds.length).length)
+
+const subtitle = (p: { boardCount: number, count: number, total: number }) =>
+  [plural(p.boardCount, 'liste'), plural(p.count, 'produit'), p.total ? formatPrice(p.total) : null].filter(Boolean).join(' · ')
 </script>
 
 <template>
@@ -14,27 +17,35 @@ const unsorted = computed(() => products.value.filter(p => !p.boardIds.length).l
     <header class="mb-5 flex items-center justify-between gap-3 pt-2">
       <div>
         <p class="text-ink-2">
-          Par pièce ou par projet
+          Chaque projet regroupe ses listes
         </p>
         <h1 class="text-[28px] leading-tight font-bold tracking-tight">
-          Mes listes
+          Mes projets
         </h1>
       </div>
-      <IconButton icon="plus" label="Nouvelle liste" variant="solid" :size="26" @click="editor = { id: null, name: '', icon: 'autre' }" />
+      <IconButton icon="plus" label="Nouveau projet" variant="solid" :size="26" @click="editor = { id: null, name: '', icon: 'maison' }" />
     </header>
 
-    <div v-if="boards.length" class="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
-      <BoardCard v-for="b in boards" :key="b.id" :board="b" />
+    <div v-if="projects.length" class="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
+      <CoverCard
+        v-for="p in projects"
+        :key="p.id"
+        :to="`/projects/${p.id}`"
+        :title="p.name"
+        :icon="projectIcon(p.icon)"
+        :subtitle="subtitle(p)"
+        :covers="p.covers"
+      />
     </div>
 
     <EmptyState
       v-else-if="status !== 'pending'"
-      icon="boards"
-      title="Aucune liste"
-      text="Crée une liste par pièce (Salon, Cuisine…) ou par projet pour ranger tes produits."
+      icon="project-maison"
+      title="Aucun projet"
+      text="Crée un projet (ta maison, un appartement, une résidence secondaire…) puis ses listes par pièce."
     >
-      <AppButton icon="plus" @click="editor = { id: null, name: '', icon: 'autre' }">
-        Créer une liste
+      <AppButton icon="plus" @click="editor = { id: null, name: '', icon: 'maison' }">
+        Créer un projet
       </AppButton>
     </EmptyState>
 
@@ -43,6 +54,6 @@ const unsorted = computed(() => products.value.filter(p => !p.boardIds.length).l
       <NuxtLink to="/products" class="font-semibold text-primary">voir tous les produits</NuxtLink>
     </p>
 
-    <BoardEditor v-model="editor" @saved="b => navigateTo(`/boards/${b.id}`)" />
+    <ProjectEditor v-model="editor" @saved="p => navigateTo(`/projects/${p.id}`)" />
   </div>
 </template>

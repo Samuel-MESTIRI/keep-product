@@ -1,19 +1,14 @@
 <script setup lang="ts">
 import type { ProductFormValue } from '~/utils/product-form'
+import type { BoardDraft } from '~/components/BoardEditor.vue'
 
 const form = defineModel<ProductFormValue>({ required: true })
 defineProps<{ saving?: boolean, submitLabel?: string }>()
 const emit = defineEmits<{ submit: [] }>()
 
-const { data: boards } = await useBoards()
-const editor = ref<{ id: null, name: string, icon: 'autre' } | null>(null)
+await Promise.all([useBoards(), useProjects()])
+const editor = ref<BoardDraft | null>(null)
 const error = ref('')
-
-function toggleBoard(id: number) {
-  form.value.boardIds = form.value.boardIds.includes(id)
-    ? form.value.boardIds.filter(b => b !== id)
-    : [...form.value.boardIds, id]
-}
 
 // Nouvelle liste créée depuis le formulaire : cochée d'office
 function onBoardCreated(board: { id: number }) {
@@ -93,17 +88,7 @@ function submit() {
       <legend class="label">
         Listes
       </legend>
-      <div class="flex flex-wrap gap-2">
-        <BoardChip
-          v-for="b in boards"
-          :key="b.id"
-          :label="b.name"
-          :board="b.icon"
-          :active="form.boardIds.includes(b.id)"
-          @click="toggleBoard(b.id)"
-        />
-        <BoardChip label="Nouvelle liste" icon="plus" class="border-dashed! text-primary!" @click="editor = { id: null, name: '', icon: 'autre' }" />
-      </div>
+      <BoardPicker v-model="form.boardIds" creatable @create="projectId => editor = { id: null, name: '', icon: 'autre', projectId }" />
     </fieldset>
 
     <div>

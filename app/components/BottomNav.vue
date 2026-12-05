@@ -7,14 +7,14 @@
 const route = useRoute()
 
 const tabs = [
-  { to: '/', label: 'Listes', icon: 'boards' },
+  { to: '/', label: 'Projets', icon: 'project-maison' },
   { to: '/products', label: 'Produits', icon: 'grid' },
   { to: '/add', label: 'Ajouter', icon: 'plus' },
   { to: '/settings', label: 'Réglages', icon: 'setting' },
 ]
 
-// Accueil = les listes (et le détail d'une liste)
-const isActive = (to: string) => (to === '/' ? route.path === '/' || route.path.startsWith('/boards') : route.path.startsWith(to))
+// Accueil = les projets (et leurs listes)
+const isActive = (to: string) => (to === '/' ? route.path === '/' || route.path.startsWith('/projects') || route.path.startsWith('/boards') : route.path.startsWith(to))
 const activeIndex = computed(() => tabs.findIndex(t => isActive(t.to)))
 
 // Position de la pastille, mesurée sur l'onglet actif

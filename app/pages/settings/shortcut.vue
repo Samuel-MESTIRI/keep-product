@@ -154,6 +154,9 @@ completion(JSON.stringify({ url: location.href, html: d.outerHTML }));`
           <p class="mt-2 text-[14px] text-ink-2">
             Puis <strong>Choisir dans la liste</strong> : entrée <strong>Clés</strong>. Touche › → Invite : <em>Dans quelle liste ?</em>
           </p>
+          <p class="mt-2 text-[14px] text-ink-2">
+            Avec plusieurs projets, les choix s'affichent « Projet · Liste » (ex. « Maison · Salon »).
+          </p>
         </li>
 
         <li class="card p-4">

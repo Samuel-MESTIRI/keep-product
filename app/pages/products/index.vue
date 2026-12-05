@@ -2,16 +2,27 @@
 useHead({ title: 'Mes produits · KeepProduct' })
 
 const { user } = useUserSession()
-const [{ data: products, status }, { data: boards }] = await Promise.all([useProducts(), useBoards()])
+const [{ data: products, status }, { data: boards }, { data: projects }] = await Promise.all([useProducts(), useBoards(), useProjects()])
 
 const search = ref('')
+const activeProject = ref<number | null>(null)
 const activeBoard = ref<number | null>(null)
 const onlySales = ref(false)
 
 const salesCount = computed(() => products.value.filter(p => discountPercent(p.price, p.originalPrice)).length)
 
+// Listes proposées en filtre : celles du projet choisi, sinon toutes
+const visibleBoards = computed(() => (activeProject.value ? boards.value.filter(b => b.projectId === activeProject.value) : boards.value))
+const projectBoardIds = computed(() => new Set(visibleBoards.value.map(b => b.id)))
+
+function toggleProject(id: number) {
+  activeProject.value = activeProject.value === id ? null : id
+  activeBoard.value = null
+}
+
 const filtered = computed(() => {
   let list = products.value
+  if (activeProject.value) list = list.filter(p => p.boardIds.some(id => projectBoardIds.value.has(id)))
   if (activeBoard.value) list = list.filter(p => p.boardIds.includes(activeBoard.value!))
   if (onlySales.value) list = list.filter(p => discountPercent(p.price, p.originalPrice))
   return searchProducts(list, search.value)
@@ -25,6 +36,7 @@ function toggleBoard(id: number) {
 
 function resetFilters() {
   search.value = ''
+  activeProject.value = null
   activeBoard.value = null
   onlySales.value = false
 }
@@ -51,10 +63,22 @@ function resetFilters() {
         <input v-model="search" type="search" class="field rounded-full! pl-12" placeholder="Rechercher : canapé, IKEA, chêne…" enterkeyhint="search">
       </label>
 
+      <div v-if="projects.length > 1" class="no-scrollbar -mx-4 mb-2 flex gap-2 overflow-x-auto px-4 pb-1">
+        <BoardChip
+          v-for="p in projects"
+          :key="p.id"
+          :label="p.name"
+          :icon="projectIcon(p.icon)"
+          :count="p.count"
+          :active="activeProject === p.id"
+          @click="toggleProject(p.id)"
+        />
+      </div>
+
       <div class="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
         <BoardChip v-if="salesCount" label="Promos" icon="sell" :count="salesCount" :active="onlySales" @click="onlySales = !onlySales" />
         <BoardChip
-          v-for="b in boards"
+          v-for="b in visibleBoards"
           :key="b.id"
           :label="b.name"
           :board="b.icon"

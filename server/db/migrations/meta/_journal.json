@@ -15,6 +15,13 @@
       "when": 1794517557994,
       "tag": "0001_shortcut",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796468453177,
+      "tag": "0002_projects",
+      "breakpoints": true
     }
   ]
 }

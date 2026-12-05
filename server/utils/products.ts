@@ -9,6 +9,15 @@ export function toProduct(row: ProductRow & { productBoards?: { boardId: number 
   return { ...product, boardIds: (productBoards ?? []).map(pb => pb.boardId) }
 }
 
+/** Projet de l'utilisateur, ou 400 (liste rattachée à un projet qui n'est pas le sien). */
+export async function requireOwnProject(db: Db, userId: string, projectId: number) {
+  const project = await db.query.projects.findFirst({
+    where: and(eq(schema.projects.id, projectId), eq(schema.projects.userId, userId)),
+    columns: { id: true },
+  })
+  if (!project) throw createError({ statusCode: 400, statusMessage: 'Projet introuvable' })
+}
+
 /** Ne garde que les listes qui appartiennent à l'utilisateur. */
 export async function ownBoardIds(db: Db, userId: string, ids: number[]) {
   if (!ids.length) return []

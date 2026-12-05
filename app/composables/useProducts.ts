@@ -1,7 +1,7 @@
 /**
- * Produits et listes de l'utilisateur, partagés entre les pages (mêmes clés
- * useFetch) : en revenant sur une page, les données déjà chargées s'affichent
- * tout de suite puis sont rafraîchies en arrière-plan.
+ * Produits, listes et projets de l'utilisateur, partagés entre les pages (mêmes
+ * clés useFetch) : en revenant sur une page, les données déjà chargées
+ * s'affichent tout de suite puis sont rafraîchies en arrière-plan.
  *
  * Synchrones exprès (le résultat de useFetch est « awaitable ») : `revalidate`
  * doit être appelé avant tout `await`, tant que le contexte Nuxt est disponible.
@@ -18,7 +18,13 @@ export function useBoards() {
   return result
 }
 
-/** Après un ajout / une modification : listes et produits à jour partout. */
+export function useProjects() {
+  const result = useFetch('/api/projects', { key: 'projects', default: () => [], ...swr })
+  revalidate(result.refresh)
+  return result
+}
+
+/** Après un ajout / une modification : produits, listes et projets à jour partout. */
 export function refreshCollections() {
-  return refreshNuxtData(['products', 'boards'])
+  return refreshNuxtData(['products', 'boards', 'projects'])
 }

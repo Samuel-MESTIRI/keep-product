@@ -24,15 +24,27 @@ export const users = pgTable('users', {
   createdAt: createdAt(),
 }, t => [uniqueIndex('users_email_idx').on(t.email)])
 
-/** Listes / tableaux : une pièce (Salon, Cuisine…) ou un thème libre. */
+/** Projets (« Maison », « Appart Lyon »…) : chacun regroupe plusieurs listes. */
+export const projects = pgTable('projects', {
+  id: serial('id').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  icon: text('icon').notNull().default('maison'),
+  position: integer('position').notNull().default(0),
+  createdAt: createdAt(),
+}, t => [index('projects_user_idx').on(t.userId)])
+
+/** Listes / tableaux : une pièce (Salon, Cuisine…) ou un thème libre, dans un projet. */
 export const boards = pgTable('boards', {
   id: serial('id').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  /** Supprimer un projet supprime ses listes (les produits, eux, sont conservés). */
+  projectId: integer('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   icon: text('icon').notNull().default('autre'),
   position: integer('position').notNull().default(0),
   createdAt: createdAt(),
-}, t => [index('boards_user_idx').on(t.userId)])
+}, t => [index('boards_user_idx').on(t.userId), index('boards_project_idx').on(t.projectId)])
 
 export const products = pgTable('products', {
   id: serial('id').primaryKey(),
@@ -101,7 +113,12 @@ export const productsRelations = relations(products, ({ many }) => ({
   priceChecks: many(priceChecks),
 }))
 
-export const boardsRelations = relations(boards, ({ many }) => ({
+export const projectsRelations = relations(projects, ({ many }) => ({
+  boards: many(boards),
+}))
+
+export const boardsRelations = relations(boards, ({ one, many }) => ({
+  project: one(projects, { fields: [boards.projectId], references: [projects.id] }),
   productBoards: many(productBoards),
 }))
 

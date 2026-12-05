@@ -30,7 +30,27 @@ export const BOARD_ICONS = [
 export type BoardIcon = (typeof BOARD_ICONS)[number]['id']
 export const BOARD_ICON_IDS = BOARD_ICONS.map(i => i.id) as [BoardIcon, ...BoardIcon[]]
 
-/** Listes créées pour chaque nouveau compte. */
+/** Icônes d'un projet. Fichier : assets/icons/project-<id>.svg */
+export const PROJECT_ICONS = [
+  { id: 'maison', label: 'Maison' },
+  { id: 'appartement', label: 'Appartement' },
+  { id: 'villa', label: 'Villa' },
+  { id: 'chalet', label: 'Chalet' },
+  { id: 'vacances', label: 'Vacances' },
+  { id: 'location', label: 'Location' },
+  { id: 'famille', label: 'Famille' },
+  { id: 'travaux', label: 'Travaux' },
+  { id: 'bureau', label: 'Bureau' },
+  { id: 'boutique', label: 'Boutique' },
+] as const
+
+export type ProjectIcon = (typeof PROJECT_ICONS)[number]['id']
+export const PROJECT_ICON_IDS = PROJECT_ICONS.map(i => i.id) as [ProjectIcon, ...ProjectIcon[]]
+
+/** Projet créé pour chaque nouveau compte (et pour les listes existantes à la migration). */
+export const DEFAULT_PROJECT: { name: string, icon: ProjectIcon } = { name: 'Maison', icon: 'maison' }
+
+/** Listes créées pour chaque nouveau compte, dans le projet par défaut. */
 export const DEFAULT_BOARDS: { name: string, icon: BoardIcon }[] = [
   { name: 'Salon', icon: 'salon' },
   { name: 'Cuisine', icon: 'cuisine' },

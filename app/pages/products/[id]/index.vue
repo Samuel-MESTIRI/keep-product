@@ -44,8 +44,7 @@ async function togglePurchased() {
   if (p.value.purchased) toast.show('Marqué comme acheté')
 }
 
-function toggleBoard(boardId: number) {
-  const ids = p.value.boardIds.includes(boardId) ? p.value.boardIds.filter(b => b !== boardId) : [...p.value.boardIds, boardId]
+function setBoards(ids: number[]) {
   product.value = { ...p.value, boardIds: ids } // affichage immédiat
   patch({ boardIds: ids })
 }
@@ -212,19 +211,10 @@ const menu = ref(false)
         <h2 class="section-label mb-3">
           Dans mes listes
         </h2>
-        <div class="flex flex-wrap gap-2">
-          <BoardChip
-            v-for="b in boards"
-            :key="b.id"
-            :label="b.name"
-            :board="b.icon"
-            :active="p.boardIds.includes(b.id)"
-            @click="toggleBoard(b.id)"
-          />
-          <p v-if="!boards.length" class="text-ink-2">
-            Aucune liste. <NuxtLink to="/" class="font-semibold text-primary">Créer une liste</NuxtLink>
-          </p>
-        </div>
+        <BoardPicker :model-value="p.boardIds" @toggle="setBoards" />
+        <p v-if="!boards.length" class="text-ink-2">
+          Aucune liste. <NuxtLink to="/" class="font-semibold text-primary">Créer une liste</NuxtLink>
+        </p>
       </section>
 
       <section v-if="p.notes">

@@ -1,16 +1,24 @@
 <script setup lang="ts">
 import type { BoardIcon } from '#shared/utils/constants'
 
+export interface BoardDraft { id: number | null, name: string, icon: BoardIcon, projectId: number | null }
+
 /**
- * Feuille de création / modification d'une liste (nom + icône).
+ * Feuille de création / modification d'une liste (projet, nom, icône).
  * `board` : null pour fermer, `{ id: null }` pour une nouvelle liste.
+ * Sans projet indiqué, la liste va dans le premier projet.
  */
-const board = defineModel<{ id: number | null, name: string, icon: BoardIcon } | null>({ default: null })
-const emit = defineEmits<{ saved: [board: { id: number, name: string, icon: string }], deleted: [id: number] }>()
+const board = defineModel<BoardDraft | null>({ default: null })
+const emit = defineEmits<{ saved: [board: { id: number, name: string, icon: string, projectId: number }], deleted: [id: number, projectId: number] }>()
 
 const toast = useToast()
 const { confirm } = useConfirm()
+const { data: projects } = useProjects()
 const saving = ref(false)
+
+watch(board, (value) => {
+  if (value && value.projectId == null) value.projectId = projects.value[0]?.id ?? null
+}, { immediate: true })
 
 const iconLabel = computed(() => BOARD_ICONS.find(i => i.id === board.value?.icon)?.label ?? '')
 
@@ -26,16 +34,20 @@ function pickIcon(id: BoardIcon) {
 
 async function save() {
   if (!board.value) return
-  const { id, name, icon } = board.value
+  const { id, name, icon, projectId } = board.value
   if (!name.trim()) {
     toast.error('Donne un nom à la liste')
     return
   }
+  if (!projectId) {
+    toast.error('Choisis un projet')
+    return
+  }
   saving.value = true
   try {
-    const saved = await $fetch(id ? `/api/boards/${id}` : '/api/boards', { method: id ? 'PATCH' : 'POST', body: { name, icon } })
+    const saved = await $fetch(id ? `/api/boards/${id}` : '/api/boards', { method: id ? 'PATCH' : 'POST', body: { name, icon, projectId } })
     board.value = null
-    await refreshNuxtData('boards')
+    await refreshNuxtData(['boards', 'projects'])
     emit('saved', saved)
   }
   catch (e) {
@@ -48,7 +60,7 @@ async function save() {
 
 async function remove() {
   if (!board.value?.id) return
-  const { id, name } = board.value
+  const { id, name, projectId } = board.value
   const ok = await confirm({
     title: `Supprimer « ${name} » ?`,
     message: 'Les produits de cette liste sont conservés dans « Produits ».',
@@ -59,7 +71,7 @@ async function remove() {
   board.value = null
   await $fetch(`/api/boards/${id}`, { method: 'DELETE' })
   await refreshCollections()
-  emit('deleted', id)
+  emit('deleted', id, projectId!)
 }
 </script>
 
@@ -68,8 +80,23 @@ async function remove() {
     <form v-if="board" class="space-y-5" @submit.prevent="save">
       <div>
         <label for="board-name" class="label">Nom</label>
-        <input id="board-name" v-model="board.name" class="field" maxlength="40" placeholder="Salon, Appart Lyon, Idées déco…">
+        <input id="board-name" v-model="board.name" class="field" maxlength="40" placeholder="Salon, Chambre d'amis, Idées déco…">
       </div>
+      <fieldset v-if="projects.length > 1">
+        <legend class="label">
+          Projet
+        </legend>
+        <div class="flex flex-wrap gap-2">
+          <BoardChip
+            v-for="p in projects"
+            :key="p.id"
+            :label="p.name"
+            :icon="projectIcon(p.icon)"
+            :active="board.projectId === p.id"
+            @click="board.projectId = p.id"
+          />
+        </div>
+      </fieldset>
       <fieldset>
         <legend class="label">
           Icône <span class="font-normal text-ink-2">· {{ iconLabel }}</span>

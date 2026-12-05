@@ -13,8 +13,10 @@ export default defineEventHandler(async (event) => {
   const passwordHash = await hashPassword(password)
   const user = await db.transaction(async (tx) => {
     const [created] = await tx.insert(schema.users).values({ name, email, passwordHash }).returning()
+    // Un projet « Maison » avec quelques listes, pour démarrer
+    const [project] = await tx.insert(schema.projects).values({ ...DEFAULT_PROJECT, userId: created!.id }).returning({ id: schema.projects.id })
     await tx.insert(schema.boards).values(
-      DEFAULT_BOARDS.map((b, position) => ({ ...b, position, userId: created!.id })),
+      DEFAULT_BOARDS.map((b, position) => ({ ...b, position, userId: created!.id, projectId: project!.id })),
     )
     return created!
   })
