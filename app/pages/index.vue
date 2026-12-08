@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ProjectIcon } from '#shared/utils/constants'
 import type { ProjectDraft } from '~/components/ProjectEditor.vue'
 
 useHead({ title: 'Mes projets · KeepProduct' })
@@ -7,6 +8,33 @@ const [{ data: projects, status }, { data: products }] = await Promise.all([useP
 
 const editor = ref<ProjectDraft | null>(null)
 const unsorted = computed(() => products.value.filter(p => !p.boardIds.length).length)
+
+// Appui long sur un projet : le modifier ou le supprimer
+const toast = useToast()
+const { confirm } = useConfirm()
+const menuProject = ref<(typeof projects.value)[number] | null>(null)
+const menuOpen = ref(false)
+const menuActions = computed(() => {
+  const p = menuProject.value
+  if (!p) return []
+  return [
+    { label: 'Modifier le projet', icon: 'edit', run: () => (editor.value = { id: p.id, name: p.name, icon: p.icon as ProjectIcon }) },
+    { label: 'Supprimer le projet', icon: 'trash', danger: true, run: () => removeProject(p) },
+  ]
+})
+
+async function removeProject(p: { id: number, name: string }) {
+  const ok = await confirm({ title: `Supprimer « ${p.name} » ?`, message: 'Ses listes sont supprimées. Les produits sont conservés dans « Produits ».', confirmLabel: 'Supprimer le projet', danger: true })
+  if (!ok) return
+  try {
+    await $fetch(`/api/projects/${p.id}`, { method: 'DELETE' })
+    await refreshCollections()
+    toast.show('Projet supprimé')
+  }
+  catch (e) {
+    toast.error(errorMessage(e))
+  }
+}
 
 const subtitle = (p: { boardCount: number, count: number, total: number }) =>
   [plural(p.boardCount, 'liste'), plural(p.count, 'produit'), p.total ? formatPrice(p.total) : null].filter(Boolean).join(' · ')
@@ -35,6 +63,7 @@ const subtitle = (p: { boardCount: number, count: number, total: number }) =>
         :icon="projectIcon(p.icon)"
         :subtitle="subtitle(p)"
         :covers="p.covers"
+        @longpress="menuProject = p; menuOpen = true"
       />
     </div>
 
@@ -54,6 +83,7 @@ const subtitle = (p: { boardCount: number, count: number, total: number }) =>
       <NuxtLink to="/products" class="font-semibold text-primary">voir tous les produits</NuxtLink>
     </p>
 
-    <ProjectEditor v-model="editor" @saved="p => navigateTo(`/projects/${p.id}`)" />
+    <ActionSheet v-model="menuOpen" :title="menuProject?.name" :actions="menuActions" />
+    <ProjectEditor v-model="editor" @saved="(p, created) => created && navigateTo(`/projects/${p.id}`)" />
   </div>
 </template>

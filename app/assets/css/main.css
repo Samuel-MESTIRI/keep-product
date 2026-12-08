@@ -194,6 +194,17 @@
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
 
+  /* Cartes à appui long : pas de loupe, de sélection de texte ni d'aperçu iOS */
+  .no-callout {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .no-callout img {
+    -webkit-user-drag: none;
+    pointer-events: none;
+  }
+
   /* Chiffres alignés pour les prix */
   .tabular { font-variant-numeric: tabular-nums; }
 }

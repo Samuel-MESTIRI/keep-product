@@ -76,4 +76,18 @@ export const productPatchSchema = z.object({
   boardIds: z.array(z.number().int().positive()).max(50).optional(),
 })
 
+/**
+ * Rangement de plusieurs produits d'un coup :
+ * - move : retirés de `fromBoardId` (ou de toutes leurs listes si absent) et rangés dans `toBoardId` ;
+ * - add : ajoutés à `toBoardId`, sans quitter leurs listes ;
+ * - remove : retirés de `fromBoardId`.
+ */
+export const productMoveSchema = z.object({
+  productIds: z.array(z.number().int().positive()).min(1, 'Aucun produit choisi').max(500),
+  mode: z.enum(['move', 'add', 'remove']),
+  fromBoardId: z.number().int().positive().nullable().default(null),
+  toBoardId: z.number().int().positive().nullable().default(null),
+}).refine(v => v.mode === 'remove' || v.toBoardId, { message: 'Choisis une liste de destination' })
+  .refine(v => v.mode !== 'remove' || v.fromBoardId, { message: 'Liste d\'origine manquante' })
+
 export type ProductInput = z.input<typeof productSchema>

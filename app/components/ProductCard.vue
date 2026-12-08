@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NuxtLink } from '#components'
+
 export interface ProductCardItem {
   id: number
   name: string
@@ -13,9 +15,12 @@ export interface ProductCardItem {
   availability: string
   purchased: boolean
   quantity: number
+  boardIds: number[]
 }
 
-const props = defineProps<{ product: ProductCardItem }>()
+// `selectable` : mode sélection (un toucher coche la carte au lieu d'ouvrir la fiche)
+const props = defineProps<{ product: ProductCardItem, selectable?: boolean, selected?: boolean }>()
+const emit = defineEmits<{ longpress: [], toggle: [] }>()
 const discount = computed(() => discountPercent(props.product.price, props.product.originalPrice))
 // Photo sans proportions connues (photo du site marchand) : carré
 const ratio = computed(() => props.product.imageRatio ?? 1)
@@ -23,11 +28,27 @@ const src = computed(() => productImage(props.product, 'thumb'))
 </script>
 
 <template>
-  <NuxtLink
-    :to="`/products/${product.id}`"
-    class="group block overflow-hidden rounded-md bg-surface shadow-(--shadow-card) ring-1 ring-line transition active:scale-[0.98]"
-    :class="{ 'opacity-60': product.purchased }"
+  <component
+    :is="selectable ? 'button' : NuxtLink"
+    v-long-press="selectable ? undefined : () => emit('longpress')"
+    :to="selectable ? undefined : `/products/${product.id}`"
+    :type="selectable ? 'button' : undefined"
+    :aria-pressed="selectable ? selected : undefined"
+    class="no-callout group relative block w-full overflow-hidden rounded-md bg-surface text-left shadow-(--shadow-card) transition active:scale-[0.98]"
+    :class="[
+      selected ? 'ring-3 ring-primary' : 'ring-1 ring-line',
+      { 'opacity-60': product.purchased && !selectable },
+    ]"
+    @click="selectable && emit('toggle')"
   >
+    <span
+      v-if="selectable"
+      class="absolute top-2 right-2 z-10 flex size-7 items-center justify-center rounded-full border-2 shadow-(--shadow-card)"
+      :class="selected ? 'border-primary bg-primary text-on-primary' : 'border-white bg-black/25 text-transparent'"
+      aria-hidden="true"
+    >
+      <AppIcon name="check" :size="18" />
+    </span>
     <div class="relative bg-photo" :style="{ aspectRatio: product.image ? String(Math.max(0.55, Math.min(1.6, ratio))) : '1' }">
       <img
         v-if="src"
@@ -46,7 +67,7 @@ const src = computed(() => productImage(props.product, 'thumb'))
         −{{ discount }} %
       </span>
       <span
-        v-if="product.purchased"
+        v-if="product.purchased && !selectable"
         class="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-success px-2 py-0.5 text-[12px] font-semibold text-white dark:text-black"
       >
         <AppIcon name="check" :size="14" /> Acheté
@@ -71,5 +92,5 @@ const src = computed(() => productImage(props.product, 'thumb'))
         <span v-if="product.quantity > 1" class="shrink-0 text-[12px] text-muted">×{{ product.quantity }}</span>
       </div>
     </div>
-  </NuxtLink>
+  </component>
 </template>

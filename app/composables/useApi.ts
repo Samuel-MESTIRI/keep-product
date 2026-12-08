@@ -8,9 +8,12 @@ import type { NuxtApp } from '#app'
  *   const { data, refresh } = await useFetch('/api/recipes', { key: 'recipes', ...swr })
  *   revalidate(refresh)
  */
+// Le cache ne sert qu'au premier affichage (« initial ») : toute demande de
+// rafraîchissement va au serveur, y compris refreshNuxtData() (« refresh:hook »),
+// utilisé après un ajout, un déplacement ou une suppression.
 export const swr = {
   getCachedData: (key: string, app: NuxtApp, ctx: { cause: string }) =>
-    ctx.cause === 'refresh:manual' || ctx.cause === 'watch' ? undefined : app.payload.data[key],
+    ctx.cause === 'initial' ? app.payload.data[key] : undefined,
 }
 
 export function revalidate(refresh: () => Promise<unknown>) {

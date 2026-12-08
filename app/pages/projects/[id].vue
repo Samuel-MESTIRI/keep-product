@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ProjectIcon } from '#shared/utils/constants'
+import type { BoardIcon, ProjectIcon } from '#shared/utils/constants'
 import type { BoardDraft } from '~/components/BoardEditor.vue'
 import type { ProjectDraft } from '~/components/ProjectEditor.vue'
 
@@ -27,6 +27,49 @@ function editProject() {
 
 const subtitle = (b: { count: number, total: number }) =>
   plural(b.count, 'produit') + (b.total ? ` · ${formatPrice(b.total)}` : '')
+
+// Appui long sur une liste : la déplacer vers un autre projet, la modifier, la supprimer
+const toast = useToast()
+const { confirm } = useConfirm()
+const menuBoard = ref<(typeof lists.value)[number] | null>(null)
+const menuOpen = ref(false)
+const moveOpen = ref(false)
+
+function openMenu(b: (typeof lists.value)[number]) {
+  menuBoard.value = b
+  menuOpen.value = true
+}
+
+const menuActions = computed(() => {
+  const b = menuBoard.value
+  if (!b) return []
+  return [
+    ...(projects.value.length > 1 ? [{ label: 'Déplacer vers un autre projet…', icon: 'boards', run: () => (moveOpen.value = true) }] : []),
+    { label: 'Modifier la liste', icon: 'edit', run: () => (boardEditor.value = { id: b.id, name: b.name, icon: b.icon as BoardIcon, projectId: b.projectId }) },
+    { label: 'Supprimer la liste', icon: 'trash', danger: true, run: () => removeBoard(b) },
+  ]
+})
+
+async function moveBoard(projectId: number) {
+  const b = menuBoard.value
+  if (!b) return
+  try {
+    await $fetch(`/api/boards/${b.id}`, { method: 'PATCH', body: { name: b.name, icon: b.icon, projectId } })
+    await refreshCollections()
+    toast.show(`« ${b.name} » déplacée dans ${projects.value.find(p => p.id === projectId)?.name ?? 'l\'autre projet'}`)
+  }
+  catch (e) {
+    toast.error(errorMessage(e))
+  }
+}
+
+async function removeBoard(b: { id: number, name: string }) {
+  const ok = await confirm({ title: `Supprimer « ${b.name} » ?`, message: 'Les produits de cette liste sont conservés dans « Produits ».', confirmLabel: 'Supprimer la liste', danger: true })
+  if (!ok) return
+  await $fetch(`/api/boards/${b.id}`, { method: 'DELETE' })
+  await refreshCollections()
+  toast.show('Liste supprimée')
+}
 </script>
 
 <template>
@@ -86,6 +129,7 @@ const subtitle = (b: { count: number, total: number }) =>
         :icon="boardIcon(b.icon)"
         :subtitle="subtitle(b)"
         :covers="b.covers"
+        @longpress="openMenu(b)"
       />
     </div>
 
@@ -100,7 +144,13 @@ const subtitle = (b: { count: number, total: number }) =>
       </AppButton>
     </EmptyState>
 
-    <BoardEditor v-model="boardEditor" @saved="b => navigateTo(`/boards/${b.id}`)" />
+    <p v-if="lists.length" class="mt-6 text-center text-[13px] text-muted">
+      Appui long sur une liste pour la déplacer vers un autre projet
+    </p>
+
+    <ActionSheet v-model="menuOpen" :title="menuBoard?.name" :actions="menuActions" />
+    <DestinationSheet v-model="moveOpen" kind="project" :title="`Déplacer « ${menuBoard?.name} » vers…`" :current="[id]" @pick="moveBoard" />
+    <BoardEditor v-model="boardEditor" @saved="b => b.projectId === id ? undefined : navigateTo(`/boards/${b.id}`)" />
     <ProjectEditor v-model="projectEditor" @deleted="navigateTo('/', { replace: true })" />
   </div>
 </template>

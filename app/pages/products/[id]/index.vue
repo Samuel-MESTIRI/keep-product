@@ -89,6 +89,7 @@ async function remove() {
 }
 
 const menu = ref(false)
+const organizer = ref<{ openDestination: Function }>()
 </script>
 
 <template>
@@ -233,6 +234,12 @@ const menu = ref(false)
 
     <BottomSheet v-model="menu">
       <div class="flex flex-col gap-1">
+        <AppButton variant="ghost" icon="boards" class="justify-start! text-ink!" @click="menu = false; organizer?.openDestination([p], 'move')">
+          {{ p.boardIds.length ? 'Ranger ailleurs…' : 'Ranger dans une liste…' }}
+        </AppButton>
+        <AppButton v-if="p.boardIds.length" variant="ghost" icon="plus" class="justify-start! text-ink!" @click="menu = false; organizer?.openDestination([p], 'add')">
+          Ajouter à une autre liste…
+        </AppButton>
         <AppButton variant="ghost" icon="edit" class="justify-start! text-ink!" :to="`/products/${id}/edit`" @click="menu = false">
           Modifier la fiche
         </AppButton>
@@ -244,5 +251,6 @@ const menu = ref(false)
         </AppButton>
       </div>
     </BottomSheet>
+    <ProductOrganizer ref="organizer" />
   </div>
 </template>

@@ -5,7 +5,7 @@ export interface ProjectDraft { id: number | null, name: string, icon: ProjectIc
 
 /** Feuille de création / modification d'un projet. `project` : null pour fermer. */
 const project = defineModel<ProjectDraft | null>({ default: null })
-const emit = defineEmits<{ saved: [project: { id: number }], deleted: [id: number] }>()
+const emit = defineEmits<{ saved: [project: { id: number }, created: boolean], deleted: [id: number] }>()
 
 const toast = useToast()
 const { confirm } = useConfirm()
@@ -25,7 +25,7 @@ async function save() {
     const saved = await $fetch(id ? `/api/projects/${id}` : '/api/projects', { method: id ? 'PATCH' : 'POST', body: { name, icon } })
     project.value = null
     await refreshNuxtData('projects')
-    emit('saved', saved)
+    emit('saved', saved, !id)
   }
   catch (e) {
     toast.error(errorMessage(e))

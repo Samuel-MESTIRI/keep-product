@@ -34,6 +34,9 @@ function toggleBoard(id: number) {
   activeBoard.value = activeBoard.value === id ? null : id
 }
 
+// Appui long sur un produit : le ranger dans une liste, le modifier, le supprimer
+const organizer = ref<{ openMenu: Function }>()
+
 function resetFilters() {
   search.value = ''
   activeProject.value = null
@@ -93,7 +96,7 @@ function resetFilters() {
       </p>
     </template>
 
-    <ProductGrid v-if="filtered.length" :products="filtered" />
+    <ProductGrid v-if="filtered.length" :products="filtered" @longpress="p => organizer?.openMenu(p)" />
 
     <EmptyState
       v-else-if="products.length"
@@ -116,5 +119,6 @@ function resetFilters() {
         Ajouter depuis un lien
       </AppButton>
     </EmptyState>
+    <ProductOrganizer ref="organizer" />
   </div>
 </template>

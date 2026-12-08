@@ -8,10 +8,11 @@ defineProps<{
   subtitle: string
   covers: string[]
 }>()
+const emit = defineEmits<{ longpress: [] }>()
 </script>
 
 <template>
-  <NuxtLink :to="to" class="group block transition active:scale-[0.98]">
+  <NuxtLink v-long-press="() => emit('longpress')" :to="to" class="no-callout group block transition active:scale-[0.98]">
     <div class="grid aspect-square grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-md bg-line ring-1 ring-line">
       <div v-if="covers.length === 1" class="col-span-2 row-span-2 bg-photo">
         <img :src="covers[0]" alt="" class="size-full object-contain p-2" loading="lazy" decoding="async" referrerpolicy="no-referrer">

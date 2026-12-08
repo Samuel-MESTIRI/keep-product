@@ -6,7 +6,8 @@ import type { ProductCardItem } from './ProductCard.vue'
  * sont répartis dans la colonne la moins haute, dans l'ordre de la liste,
  * grâce aux proportions connues des photos (pas besoin d'attendre le chargement).
  */
-const props = defineProps<{ products: ProductCardItem[] }>()
+const props = defineProps<{ products: ProductCardItem[], selectable?: boolean, selected?: number[] }>()
+const emit = defineEmits<{ longpress: [product: ProductCardItem], toggle: [id: number] }>()
 
 const columns = ref(2) // rendu serveur : téléphone
 const queries: [number, string][] = [[4, '(min-width: 1024px)'], [3, '(min-width: 640px)']]
@@ -39,7 +40,15 @@ const layout = computed(() => {
 <template>
   <div class="flex items-start gap-3">
     <div v-for="(col, i) in layout" :key="i" class="flex min-w-0 flex-1 flex-col gap-3">
-      <ProductCard v-for="p in col" :key="p.id" :product="p" />
+      <ProductCard
+        v-for="p in col"
+        :key="p.id"
+        :product="p"
+        :selectable="selectable"
+        :selected="selected?.includes(p.id)"
+        @longpress="emit('longpress', p)"
+        @toggle="emit('toggle', p.id)"
+      />
     </div>
   </div>
 </template>

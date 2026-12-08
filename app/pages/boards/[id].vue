@@ -23,6 +23,35 @@ const editor = ref<BoardDraft | null>(null)
 function edit() {
   if (board.value) editor.value = { id: board.value.id, name: board.value.name, icon: board.value.icon as BoardIcon, projectId: board.value.projectId }
 }
+
+// Rangement : appui long sur un produit, ou sélection de plusieurs produits
+const organizer = ref<{ openMenu: Function, openDestination: Function, removeFromList: Function }>()
+const selecting = ref(false)
+const selected = ref<number[]>([])
+const selectedItems = computed(() => items.value.filter(p => selected.value.includes(p.id)))
+
+// Barre d'actions en bas : la barre d'onglets s'efface pendant la sélection
+const hideNav = useState('hide-nav', () => false)
+watch(selecting, value => (hideNav.value = value))
+onBeforeUnmount(() => (hideNav.value = false))
+
+function startSelecting() {
+  selected.value = []
+  selecting.value = true
+}
+
+function stopSelecting() {
+  selecting.value = false
+  selected.value = []
+}
+
+function toggle(productId: number) {
+  selected.value = selected.value.includes(productId) ? selected.value.filter(i => i !== productId) : [...selected.value, productId]
+}
+
+function toggleAll() {
+  selected.value = selected.value.length === visible.value.length ? [] : visible.value.map(p => p.id)
+}
 </script>
 
 <template>
@@ -70,21 +99,42 @@ function edit() {
       </div>
     </section>
 
-    <div class="mb-4 flex gap-2">
-      <AppButton variant="secondary" icon="plus" :to="`/add?board=${id}`" class="min-h-11! flex-1 text-[15px]!">
-        Ajouter un produit
+    <!-- Sélection en cours -->
+    <div v-if="selecting" class="mb-4 flex min-h-11 items-center gap-2">
+      <p class="flex-1 font-semibold">
+        {{ selected.length ? `${selected.length} sélectionné${selected.length > 1 ? 's' : ''}` : 'Touche les produits à ranger' }}
+      </p>
+      <button type="button" class="min-h-11 px-2 font-semibold text-primary" @click="toggleAll">
+        {{ selected.length === visible.length ? 'Aucun' : 'Tout' }}
+      </button>
+      <button type="button" class="min-h-11 px-2 font-semibold text-ink-2" @click="stopSelecting">
+        Annuler
+      </button>
+    </div>
+
+    <div v-else class="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
+      <AppButton variant="secondary" icon="plus" :to="`/add?board=${id}`" class="min-h-11! w-auto! shrink-0 px-4! text-[15px]!">
+        Ajouter
       </AppButton>
+      <BoardChip v-if="items.length" label="Sélectionner" icon="check-circle" class="min-h-11!" @click="startSelecting" />
       <BoardChip
         v-if="purchasedCount"
         :label="hidePurchased ? `${purchasedCount} acheté${purchasedCount > 1 ? 's' : ''} masqué${purchasedCount > 1 ? 's' : ''}` : 'Masquer les achetés'"
-        icon="check-circle"
+        icon="bag"
         :active="hidePurchased"
         class="min-h-11!"
         @click="hidePurchased = !hidePurchased"
       />
     </div>
 
-    <ProductGrid v-if="visible.length" :products="visible" />
+    <ProductGrid
+      v-if="visible.length"
+      :products="visible"
+      :selectable="selecting"
+      :selected="selected"
+      @toggle="toggle"
+      @longpress="p => organizer?.openMenu(p, id)"
+    />
 
     <EmptyState
       v-else-if="status !== 'pending' && !items.length"
@@ -92,6 +142,41 @@ function edit() {
       title="Liste vide"
       text="Ajoute un produit depuis un lien, ou range ici un produit existant depuis sa fiche."
     />
+
+    <p v-if="visible.length && !selecting" class="mt-6 text-center text-[13px] text-muted">
+      Appui long sur un produit pour le ranger ailleurs
+    </p>
+
+    <!-- Actions sur la sélection -->
+    <Teleport to="body">
+      <Transition enter-from-class="translate-y-full" leave-to-class="translate-y-full" enter-active-class="transition-transform duration-200" leave-active-class="transition-transform duration-150">
+        <div
+          v-if="selecting"
+          class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 pt-3 backdrop-blur-xl"
+          style="padding-bottom: max(env(safe-area-inset-bottom), 12px)"
+        >
+          <div class="mx-auto grid max-w-2xl grid-cols-3 gap-2">
+            <button
+              v-for="a in [
+                { label: 'Déplacer', icon: 'boards', run: () => organizer?.openDestination(selectedItems, 'move', id) },
+                { label: 'Ajouter à', icon: 'plus', run: () => organizer?.openDestination(selectedItems, 'add', id) },
+                { label: 'Retirer', icon: 'close', run: () => organizer?.removeFromList(selectedItems, id) },
+              ]"
+              :key="a.label"
+              type="button"
+              class="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-md text-[13px] font-semibold text-primary transition active:bg-surface-alt disabled:opacity-40"
+              :disabled="!selected.length"
+              @click="a.run"
+            >
+              <AppIcon :name="a.icon" :size="22" />
+              {{ a.label }}
+            </button>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <ProductOrganizer ref="organizer" @done="stopSelecting" />
 
     <BoardEditor v-model="editor" @deleted="(_id, projectId) => navigateTo(`/projects/${projectId}`, { replace: true })" />
   </div>
