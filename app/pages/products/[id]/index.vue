@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { BrowseContext } from '~/composables/useProductBrowse'
 definePageMeta({ layout: 'bare' })
 
 const route = useRoute()
@@ -6,9 +7,14 @@ const toast = useToast()
 const { confirm } = useConfirm()
 const id = Number(route.params.id)
 
-const { data: product, refresh } = await useFetch(`/api/products/${id}`, { key: `product-${id}` })
+// Fiche préchargée par la fiche voisine (swipe) : affichée tout de suite, puis rafraîchie
+const { data: product, refresh } = await useFetch(`/api/products/${id}`, {
+  key: `product-${id}`,
+  getCachedData: (key, app, ctx) => (ctx.cause === 'initial' ? (app.payload.data[key] ?? cachedProduct(key)) : undefined),
+})
 if (!product.value) throw createError({ statusCode: 404, statusMessage: 'Produit introuvable' })
-const { data: boards } = await useBoards()
+revalidate(refresh)
+const [{ data: boards }, { data: allProducts }] = await Promise.all([useBoards(), useProducts()])
 
 useHead({ title: () => `${product.value?.name ?? 'Produit'} · KeepProduct` })
 
@@ -28,6 +34,7 @@ const history = computed(() => {
 const busy = ref<'refresh' | 'purchased' | null>(null)
 
 async function patch(body: { purchased?: boolean, quantity?: number, boardIds?: number[] }) {
+  forgetProduct(id)
   try {
     await $fetch(`/api/products/${id}`, { method: 'PATCH', body })
     await Promise.all([refresh(), refreshCollections()])
@@ -90,10 +97,136 @@ async function remove() {
 
 const menu = ref(false)
 const organizer = ref<{ openDestination: Function }>()
+
+/* ------------------------------------------------------------------ */
+/* Swipe entre les produits de la même suite                           */
+/* ------------------------------------------------------------------ */
+
+// La suite parcourue : celle de la page d'où l'on vient, sinon la première liste du produit
+const browse = useBrowseContext()
+const sequence = computed<BrowseContext>(() => {
+  if (browse.value?.ids.includes(id)) return browse.value
+  const board = boards.value.find(b => p.value.boardIds.includes(b.id))
+  if (board) return { ids: allProducts.value.filter(x => x.boardIds.includes(board.id)).map(x => x.id), label: board.name }
+  return { ids: allProducts.value.map(x => x.id), label: 'Produits' }
+})
+const position = computed(() => sequence.value.ids.indexOf(id))
+const prevId = computed(() => (position.value > 0 ? sequence.value.ids[position.value - 1] : undefined))
+const nextId = computed(() => (position.value >= 0 ? sequence.value.ids[position.value + 1] : undefined))
+
+const root = ref<HTMLElement>()
+const offset = ref(0) // décalage horizontal de la fiche, en px
+const animating = ref(false)
+const enter = useSwipeEnter()
+const EDGE = 24 // les bords de l'écran restent au geste « retour » d'iOS
+
+let start: { x: number, y: number, t: number } | null = null
+let axis: 'x' | 'y' | null = null
+let swiping = false
+let swipedAt = 0 // fin du dernier glissement horizontal
+
+const width = () => root.value?.offsetWidth || window.innerWidth
+
+function animateTo(x: number) {
+  animating.value = true
+  offset.value = x
+  return new Promise<void>(resolve => setTimeout(() => {
+    animating.value = false
+    resolve()
+  }, 260))
+}
+
+async function go(dir: 1 | -1) {
+  const target = dir === 1 ? nextId.value : prevId.value
+  if (!target || animating.value) return
+  browse.value = sequence.value // la fiche suivante parcourt la même suite
+  enter.value = dir
+  await animateTo(-dir * width())
+  // Remplace l'historique : « retour » ramène à la liste, pas au produit précédent
+  await navigateTo(`/products/${target}`, { replace: true })
+}
+
+function onPointerDown(e: PointerEvent) {
+  if (e.pointerType === 'mouse' || animating.value) return
+  if (e.clientX < EDGE || e.clientX > window.innerWidth - EDGE) return
+  start = { x: e.clientX, y: e.clientY, t: performance.now() }
+  axis = null
+  swiping = false
+}
+
+function onPointerMove(e: PointerEvent) {
+  if (!start) return
+  const dx = e.clientX - start.x
+  const dy = e.clientY - start.y
+  if (!axis) {
+    if (Math.hypot(dx, dy) < 10) return
+    axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'
+  }
+  if (axis !== 'x') return
+  swiping = true
+  // Pas de voisin de ce côté : la fiche résiste
+  const blocked = (dx < 0 && !nextId.value) || (dx > 0 && !prevId.value)
+  offset.value = blocked ? dx / 4 : dx
+}
+
+function onPointerUp() {
+  if (!start) return
+  const dx = offset.value
+  const speed = dx / Math.max(1, performance.now() - start.t) // px/ms
+  start = null
+  if (axis !== 'x') return
+  if (swiping) swipedAt = performance.now()
+  const far = Math.abs(dx) > width() * 0.25 || (Math.abs(speed) > 0.5 && Math.abs(dx) > 30)
+  if (far && dx < 0 && nextId.value) go(1)
+  else if (far && dx > 0 && prevId.value) go(-1)
+  else animateTo(0)
+}
+
+function onPointerCancel() {
+  if (!start) return
+  start = null
+  if (offset.value) animateTo(0)
+}
+
+// Un glissement ne doit pas finir en clic sur un bouton de la fiche
+// (seulement le clic qui le suit immédiatement : les touchers suivants passent)
+function onClickCapture(e: MouseEvent) {
+  if (performance.now() - swipedAt > 350) return
+  e.preventDefault()
+  e.stopPropagation()
+}
+
+function onKey(e: KeyboardEvent) {
+  if ((e.target as HTMLElement)?.closest('input, textarea, select, [role=dialog]')) return
+  if (e.key === 'ArrowRight') go(1)
+  else if (e.key === 'ArrowLeft') go(-1)
+}
+
+onMounted(() => {
+  // Arrivée par un swipe : la fiche entre par le côté opposé
+  if (enter.value) {
+    offset.value = enter.value * width()
+    enter.value = 0
+    requestAnimationFrame(() => requestAnimationFrame(() => animateTo(0)))
+  }
+  prefetchProduct(nextId.value)
+  prefetchProduct(prevId.value)
+  addEventListener('keydown', onKey)
+})
+onBeforeUnmount(() => removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <div class="mx-auto max-w-2xl pb-10">
+  <div
+    ref="root"
+    class="mx-auto max-w-2xl touch-pan-y pb-10"
+    :style="{ transform: offset ? `translateX(${offset}px)` : undefined, transition: animating ? 'transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1)' : undefined }"
+    @pointerdown="onPointerDown"
+    @pointermove="onPointerMove"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerCancel"
+    @click.capture="onClickCapture"
+  >
     <!-- Photo -->
     <div class="relative bg-photo">
       <div class="safe-top safe-x absolute inset-x-0 top-0 z-10 flex justify-between">
@@ -113,6 +246,21 @@ const organizer = ref<{ openDestination: Function }>()
       <span v-if="discount" class="absolute bottom-3 left-4 rounded-full bg-sale px-3 py-1 text-[14px] font-bold text-white">
         Promo −{{ discount }} %
       </span>
+
+      <!-- Position dans la suite (glisser pour passer au produit voisin) -->
+      <span
+        v-if="position >= 0 && sequence.ids.length > 1"
+        class="tabular absolute right-4 bottom-3 max-w-[55%] truncate rounded-full bg-scrim px-3 py-1 text-[13px] font-medium text-white backdrop-blur-sm"
+      >
+        {{ position + 1 }} / {{ sequence.ids.length }}<template v-if="sequence.label"> · {{ sequence.label }}</template>
+      </span>
+
+      <!-- Ordinateur : flèches (le swipe est réservé au tactile) -->
+      <div class="pointer-events-none absolute inset-x-2 top-1/2 hidden -translate-y-1/2 justify-between [@media(hover:hover)]:flex">
+        <IconButton v-if="prevId" icon="back" label="Produit précédent" variant="scrim" class="pointer-events-auto" @click="go(-1)" />
+        <span v-else />
+        <IconButton v-if="nextId" icon="back" label="Produit suivant" variant="scrim" class="pointer-events-auto rotate-180" @click="go(1)" />
+      </div>
     </div>
 
     <div class="safe-x space-y-6 pt-5">

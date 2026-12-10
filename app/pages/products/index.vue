@@ -30,6 +30,14 @@ const filtered = computed(() => {
 
 const total = computed(() => filtered.value.reduce((s, p) => s + (p.price ?? 0) * p.quantity, 0))
 
+// La fiche d'un produit ouverte d'ici fait défiler les produits affichés (filtres compris)
+provideBrowseContext(() => ({
+  ids: filtered.value.map(p => p.id),
+  label: (activeBoard.value && boards.value.find(b => b.id === activeBoard.value)?.name)
+    || (activeProject.value && projects.value.find(p => p.id === activeProject.value)?.name)
+    || 'Produits',
+}))
+
 function toggleBoard(id: number) {
   activeBoard.value = activeBoard.value === id ? null : id
 }

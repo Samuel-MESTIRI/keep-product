@@ -18,6 +18,9 @@ const hidePurchased = ref(false)
 const visible = computed(() => (hidePurchased.value ? items.value.filter(p => !p.purchased) : items.value))
 const purchasedCount = computed(() => items.value.filter(p => p.purchased).length)
 
+// La fiche d'un produit ouverte d'ici fait défiler les produits affichés de cette liste
+provideBrowseContext(() => ({ ids: visible.value.map(p => p.id), label: board.value?.name ?? null }))
+
 const editor = ref<BoardDraft | null>(null)
 
 function edit() {
